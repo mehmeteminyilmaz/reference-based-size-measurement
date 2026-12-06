@@ -107,13 +107,33 @@ def pick_reference(cnts):
     return (best, True) if best is not None else (0, False)
 
 
+def save_steps_figure(image, blurred, edges, cnts, result, path):
+    """Sunum için: orijinal -> blur -> kenar -> kontur -> sonuç panelleri."""
+    h = 600
+    def fit(img, title):
+        if img.ndim == 2:
+            img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+        s = h / img.shape[0]
+        img = cv2.resize(img, (int(img.shape[1] * s), h))
+        cv2.putText(img, title, (10, 35), cv2.FONT_HERSHEY_SIMPLEX, 1.0,
+                    (0, 0, 255), 3, cv2.LINE_AA)
+        return img
+    cont = image.copy()
+    cv2.drawContours(cont, cnts, -1, (0, 255, 255), 4)
+    panels = [fit(image, "1 Orijinal"), fit(blurred, "2 Gri+Blur"),
+              fit(edges, "3 Canny+Morfoloji"), fit(cont, "4 Konturlar"),
+              fit(result, "5 Olcum")]
+    cv2.imwrite(path, np.hstack(panels))
+
+
 def process(path, debug=False):
     image = cv2.imread(path)
     if image is None:
         print(f"[HATA] Okunamadı: {path}")
         return None
 
-    edges = detect_edges(preprocess(image))
+    blurred = preprocess(image)
+    edges = detect_edges(blurred)
     cnts = find_objects(edges, image.shape)
     if len(cnts) < 2:
         print(f"[HATA] {path}: yeterli nesne bulunamadı ({len(cnts)})")
@@ -154,6 +174,8 @@ def process(path, debug=False):
     cv2.imwrite(os.path.join(OUT_DIR, f"{name}_olcum.jpg"), out)
     if debug:
         cv2.imwrite(os.path.join(OUT_DIR, f"{name}_edges.jpg"), edges)
+        save_steps_figure(image, blurred, edges, cnts, out,
+                          os.path.join(OUT_DIR, f"{name}_adimlar.jpg"))
 
     print(f"\n=== {os.path.basename(path)} ===")
     print(f"Referans: {'oran/şekil ile bulundu' if by_ratio else 'UYARI: oranla bulunamadı, en soldaki alındı'}"
