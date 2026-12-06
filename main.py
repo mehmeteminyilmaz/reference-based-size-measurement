@@ -100,8 +100,9 @@ def pick_reference(cnts):
         ratio = L / S
         rect_area = L * S
         extent = cv2.contourArea(c) / rect_area  # dikdörtgene doluluk
-        if abs(ratio - REF_RATIO) / REF_RATIO < 0.08 and extent > 0.90:
-            score = cv2.contourArea(c) * extent
+        err = abs(ratio - REF_RATIO) / REF_RATIO
+        if err < 0.06 and extent > 0.90:
+            score = 1.0 - err  # oranı 7.585'e en yakın dikdörtgen = kart
             if score > best_score:
                 best, best_score = i, score
     return (best, True) if best is not None else (0, False)
