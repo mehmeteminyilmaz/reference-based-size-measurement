@@ -29,15 +29,15 @@ st.markdown(
     <style>
     .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
     div[data-testid="stMetric"] {
-        background-color: #161B26;
-        border: 1px solid rgba(148, 163, 184, 0.18);
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(148, 163, 184, 0.28);
         border-radius: 10px;
         padding: 12px 16px;
     }
-    div[data-testid="stMetricLabel"] { color: #94A3B8; font-size: 0.85rem; }
+    div[data-testid="stMetricLabel"] { opacity: 0.78; font-size: 0.85rem; }
     .gt-banner {
-        background-color: rgba(34, 197, 94, 0.08);
-        border: 1px solid rgba(34, 197, 94, 0.35);
+        background-color: rgba(34, 197, 94, 0.10);
+        border: 1px solid rgba(34, 197, 94, 0.40);
         border-radius: 10px;
         padding: 12px 16px;
         margin: 8px 0 14px 0;
