@@ -45,10 +45,48 @@ def detect_edges(blurred):
     return edges
 
 
+def color_mask(image):
+    """Zemin rengini (kenar şeridi medyanı) Lab uzayında modelleyip ondan
+    belirgin farklı pikselleri ayırır. Açıklık (L) farkı düşük ağırlıklı
+    olduğu için gölgeler (sadece koyulaşma) büyük oranda elenir."""
+    lab = cv2.cvtColor(cv2.GaussianBlur(image, (7, 7), 0), cv2.COLOR_BGR2LAB).astype(np.float32)
+    h, w = lab.shape[:2]
+    b = 20
+    # Zemin renk/aydınlık gradyanını modelle: kenar şeritlerinin satır/sütun
+    # medyanları arasında doğrusal interpolasyon (tek renk değil, yavaş değişen zemin)
+    def smooth(v):
+        return cv2.GaussianBlur(v.astype(np.float32), (1, 0), sigmaX=0.1, sigmaY=15).reshape(v.shape)
+    Lc = smooth(np.median(lab[:, :b], axis=1))          # (h,3)
+    Rc = smooth(np.median(lab[:, -b:], axis=1))
+    Tc = smooth(np.median(lab[:b], axis=0))             # (w,3)
+    Bc = smooth(np.median(lab[-b:], axis=0))
+    tx = np.linspace(0, 1, w, dtype=np.float32)[None, :, None]
+    ty = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
+    bg_rows = (1 - tx) * Lc[:, None, :] + tx * Rc[:, None, :]
+    bg_cols = (1 - ty) * Tc[None, :, :] + ty * Bc[None, :, :]
+    bg = 0.5 * (bg_rows + bg_cols)
+    d = lab - bg
+    dist = np.sqrt((0.25 * d[..., 0]) ** 2 + d[..., 1] ** 2 + d[..., 2] ** 2)
+    dist8 = np.clip(dist * 6, 0, 255).astype(np.uint8)
+    t, _ = cv2.threshold(dist8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    t = float(np.clip(t, 8 * 6, 12 * 6))  # soluk nesneler için düşük, gürültü için alt sınır
+    mask = (dist8 > t).astype(np.uint8) * 255
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k, iterations=2)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, k)
+    return mask
+
+
 def find_objects(edges, img_shape):
     cnts, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     min_area = max(MIN_CONTOUR_AREA, MIN_OBJECT_AREA_RATIO * img_shape[0] * img_shape[1])
     cnts = [c for c in cnts if cv2.contourArea(c) >= min_area]
+    # Kadraj kenarına değen konturları (defter spirali, masa kenarı) ele
+    H_, W_ = img_shape[:2]
+    def touches_border(c, m=3):
+        x, y, w, h = cv2.boundingRect(c)
+        return x <= m or y <= m or x + w >= W_ - m or y + h >= H_ - m
+    cnts = [c for c in cnts if not touches_border(c)]
     # Dış kontur alanını doldur: iç baskı/yazı kenarları alanı etkilemesin
     filled = []
     for c in cnts:
@@ -134,11 +172,32 @@ def process(path, debug=False):
         return None
 
     blurred = preprocess(image)
-    edges = detect_edges(blurred)
-    cnts = find_objects(edges, image.shape)
-    if len(cnts) < 2:
-        print(f"[HATA] {path}: yeterli nesne bulunamadı ({len(cnts)})")
+    canny_edges = detect_edges(blurred)
+    # Aday 1: yalnız Canny hattı; Aday 2: Canny + zemin rengi maskesi.
+    # Referans kart oranından (ilk başarılı adaydan), nesneler ise daha az parçalı
+    # (daha tutarlı) adaydan alınır. Aynı görüntüde olduğu için ölçek ortaktır.
+    cands = []
+    for cand in (canny_edges, cv2.bitwise_or(canny_edges, color_mask(image))):
+        cc = find_objects(cand, image.shape)
+        if len(cc) < 2:
+            continue
+        ri, ok = pick_reference(cc)
+        cands.append((cand, cc, ri, ok))
+    if not cands:
+        print(f"[HATA] {path}: yeterli nesne bulunamadı")
         return None
+    ref_src = next((c for c in cands if c[3]), cands[0])
+    obj_src = min(cands, key=lambda c: (len(c[1]), sum(cv2.contourArea(x) for x in c[1])))
+    ref_c = ref_src[1][ref_src[2]]
+    rc = np.array(cv2.minAreaRect(ref_c)[0])
+    # nesne kaynağındaki kart konturunu merkez yakınlığıyla bul ve çıkar
+    dists = [np.linalg.norm(np.array(cv2.minAreaRect(x)[0]) - rc) for x in obj_src[1]]
+    skip = int(np.argmin(dists))
+    objs = [x for i, x in enumerate(obj_src[1]) if i != skip]
+    cnts = [ref_c] + objs
+    cnts, _ = imcontours.sort_contours(cnts, method="left-to-right")
+    cnts = list(cnts)
+    edges = obj_src[0]
 
     ref_idx, by_ratio = pick_reference(cnts)
     _, ref_long, ref_short = rect_dims(cnts[ref_idx])
