@@ -218,15 +218,19 @@ def save_steps_figure(image, blurred, edges, cnts, result, path):
     cv2.imwrite(path, np.hstack(panels))
 
 
-def measure_image(image):
+def measure_image(image, use_color_mask=True, dual_axis_calib=True,
+                  ref_w_mm=REF_W_MM, ref_h_mm=REF_H_MM):
     """Tek bir BGR görüntü üzerinde tüm ölçüm hattını çalıştırır ve ara adımları döndürür."""
     blurred = preprocess(image)
     canny_edges = detect_edges(blurred)
-    mask = color_mask(image)
+    cand_inputs = [canny_edges]
+    if use_color_mask:
+        mask = color_mask(image)
+        cand_inputs.append(cv2.bitwise_or(canny_edges, mask))
 
     # Aday 1: yalnız Canny; Aday 2: Canny + gölge-bastırmalı Lab zemin maskesi
     cands = []
-    for cand in (canny_edges, cv2.bitwise_or(canny_edges, mask)):
+    for cand in cand_inputs:
         cc = find_objects(cand, image.shape)
         if len(cc) < 2:
             continue
@@ -249,10 +253,13 @@ def measure_image(image):
 
     ref_idx, by_ratio = pick_reference(cnts)
     _, ref_long, ref_short = rect_dims(cnts[ref_idx])
-    px_long = ref_long / REF_W_MM
-    px_short = ref_short / REF_H_MM
+    px_long = ref_long / ref_w_mm
+    px_short = ref_short / ref_h_mm
     # İki eksen tutarlıysa (%4 içi) ortalama ölçek al -> perspektif/kenar yanlılığını azaltır
-    px_per_mm = 0.5 * (px_long + px_short) if abs(px_long - px_short) / px_long < 0.04 else px_long
+    if dual_axis_calib and abs(px_long - px_short) / px_long < 0.04:
+        px_per_mm = 0.5 * (px_long + px_short)
+    else:
+        px_per_mm = px_long
 
     out = image.copy()
     contours_img = image.copy()

@@ -3,12 +3,13 @@ Referans Nesne Yaklaşımı ve Kontur Analizi ile Otomatik Boyut ve Alan Ölçü
 Canlı Demo ve Hata Analizi Web Arayüzü (Streamlit)
 
 Çalıştırma:
-    streamlit run app.py
+    python -m streamlit run app.py
 """
 import csv
 import glob
 import os
 
+import altair as alt
 import cv2
 import numpy as np
 import pandas as pd
@@ -26,12 +27,20 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.5rem; padding-bottom: 2rem; }
+    .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
     div[data-testid="stMetric"] {
-        background-color: rgba(120, 140, 170, 0.08);
-        border: 1px solid rgba(120, 140, 170, 0.2);
+        background-color: #161B26;
+        border: 1px solid rgba(148, 163, 184, 0.18);
         border-radius: 10px;
         padding: 12px 16px;
+    }
+    div[data-testid="stMetricLabel"] { color: #94A3B8; font-size: 0.85rem; }
+    .gt-banner {
+        background-color: rgba(34, 197, 94, 0.08);
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin: 8px 0 14px 0;
     }
     </style>
     """,
@@ -45,52 +54,111 @@ def bgr_to_rgb(img):
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
 
-@st.cache_data(show_spinner="30 fotoğraf üzerinde doğrulama hesaplanıyor...")
-def evaluate_dataset():
-    records = []
+def encode_jpg(img_bgr):
+    ok, buf = cv2.imencode(".jpg", img_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
+    return buf.tobytes() if ok else b""
+
+
+@st.cache_data
+def load_ground_truth_map():
+    gt = {}
     if not os.path.exists("ground_truth.csv"):
-        return pd.DataFrame()
+        return gt
     with open("ground_truth.csv", encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            if not r["gercek_boy_mm"]:
-                continue
-            path = os.path.join("images", r["dosya"])
-            img = cv2.imread(path)
-            if img is None:
-                continue
-            res = main.measure_image(img)
-            if res is None:
-                continue
-            objs = [x for x in res["rows"] if not x[1]]
-            if not objs:
-                continue
-            o = max(objs, key=lambda x: x[4])
-            gl, gw = float(r["gercek_boy_mm"]), float(r["gercek_en_mm"])
-            el = abs(o[2] - gl) / gl * 100.0
-            ew = abs(o[3] - gw) / gw * 100.0
-            kategori = "Kalın 3B" if "kalin" in r.get("not", "").lower() else "İnce / Düz"
-            pose = "Eğik" if "_egik" in r["dosya"] else ("Dikey" if "_dikey" in r["dosya"] else "Düz")
-            records.append({
-                "Dosya": r["dosya"],
-                "Nesne": r["nesne"],
-                "Kategori": kategori,
-                "Poz": pose,
-                "Gerçek Boy (mm)": round(gl, 1),
-                "Ölçülen Boy (mm)": round(o[2], 1),
-                "Boy Hata (%)": round(el, 2),
-                "Gerçek En (mm)": round(gw, 1),
-                "Ölçülen En (mm)": round(o[3], 1),
-                "En Hata (%)": round(ew, 2),
-                "Ortalama Hata (%)": round(0.5 * (el + ew), 2),
-                "Alan (mm²)": round(o[4], 0),
-            })
+            if r["gercek_boy_mm"]:
+                gt[r["dosya"]] = {
+                    "nesne": r["nesne"],
+                    "boy_mm": float(r["gercek_boy_mm"]),
+                    "en_mm": float(r["gercek_en_mm"]),
+                    "kategori": "Kalın 3B" if "kalin" in r.get("not", "").lower() else "İnce / Düz",
+                    "not": r.get("not", ""),
+                }
+    return gt
+
+
+@st.cache_data(show_spinner="30 fotoğraf üzerinde doğrulama hesaplanıyor...")
+def evaluate_dataset(use_color_mask, dual_axis_calib, ref_w, ref_h):
+    records = []
+    gt_map = load_ground_truth_map()
+    for dosya, info in gt_map.items():
+        path = os.path.join("images", dosya)
+        img = cv2.imread(path)
+        if img is None:
+            continue
+        res = main.measure_image(
+            img,
+            use_color_mask=use_color_mask,
+            dual_axis_calib=dual_axis_calib,
+            ref_w_mm=ref_w,
+            ref_h_mm=ref_h,
+        )
+        if res is None:
+            continue
+        objs = [x for x in res["rows"] if not x[1]]
+        if not objs:
+            continue
+        o = max(objs, key=lambda x: x[4])
+        gl, gw = info["boy_mm"], info["en_mm"]
+        el = abs(o[2] - gl) / gl * 100.0
+        ew = abs(o[3] - gw) / gw * 100.0
+        pose = "Eğik" if "_egik" in dosya else ("Dikey" if "_dikey" in dosya else "Düz")
+        records.append({
+            "Dosya": dosya,
+            "Nesne": info["nesne"],
+            "Kategori": info["kategori"],
+            "Poz": pose,
+            "Gerçek Boy (mm)": round(gl, 1),
+            "Ölçülen Boy (mm)": round(o[2], 1),
+            "Boy Hata (%)": round(el, 2),
+            "Gerçek En (mm)": round(gw, 1),
+            "Ölçülen En (mm)": round(o[3], 1),
+            "En Hata (%)": round(ew, 2),
+            "Ortalama Hata (%)": round(0.5 * (el + ew), 2),
+            "Alan (mm²)": round(o[4], 0),
+        })
     return pd.DataFrame(records)
 
 
+# ---------------------------------------------------------------------------
+# SIDEBAR: KONTROL PANELİ
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.header("Algoritma Ayarları")
+    st.caption("Değişiklikler tüm sekmelerde anlık uygulanır.")
+
+    use_color_mask = st.toggle(
+        "CIELAB zemin maskesi (gölge bastırma)",
+        value=True,
+        help="Kapatıldığında yalnızca klasik Canny kenar tespiti çalışır. Sunumda farkı canlı göstermek için kullanabilirsiniz.",
+    )
+    dual_axis_calib = st.toggle(
+        "Çift eksenli kalibrasyon",
+        value=True,
+        help="Kartın uzun ve kısa kenar ölçekleri tutarlıysa ortalamasını alarak sistematik sapmayı azaltır.",
+    )
+
+    st.divider()
+    st.subheader("Referans Kart (ISO ID-1)")
+    ref_w = st.number_input("Uzun kenar (mm)", value=85.6, min_value=20.0, max_value=250.0, step=0.1)
+    ref_h = st.number_input("Kısa kenar (mm)", value=54.0, min_value=20.0, max_value=250.0, step=0.1)
+
+    st.divider()
+    st.subheader("Sistem Özeti")
+    st.markdown(
+        "- **Yöntem:** Klasik Görüntü İşleme\n"
+        "- **Model Eğitimi:** Yok (Deterministik)\n"
+        "- **Algoritmalar:** GaussianBlur, Canny, Morfoloji, CIELAB Maske, `minAreaRect`\n"
+        "- **Veri Seti:** 30 gerçek test fotoğrafı"
+    )
+
+# ---------------------------------------------------------------------------
+# ANA BAŞLIK VE SEKMELER
+# ---------------------------------------------------------------------------
 st.title("Referans Tabanlı Otomatik Boyut ve Alan Ölçüm Sistemi")
 st.caption(
-    "Klasik bilgisayarlı görü (OpenCV, Canny, Lab zemin maskesi, minAreaRect) ve "
-    "ISO/IEC 7810 ID-1 referans kartı (85,6 × 54,0 mm) ile temassız ölçüm."
+    "Standart kamera görüntüsünden ISO/IEC 7810 ID-1 referans kartı (85,6 × 54,0 mm) ile "
+    "temassız en, boy (mm) ve izdüşüm alanı (mm²) ölçümü."
 )
 
 tab_demo, tab_eval, tab_synth = st.tabs([
@@ -103,18 +171,25 @@ tab_demo, tab_eval, tab_synth = st.tabs([
 # TAB 1: CANLI ÖLÇÜM
 # ---------------------------------------------------------------------------
 with tab_demo:
-    col_ctrl, col_info = st.columns([2, 3])
-    with col_ctrl:
+    c_src, c_view = st.columns([2, 2])
+    with c_src:
         source_mode = st.radio(
             "Görüntü kaynağı",
-            ["Veri setinden seç (images/)", "Yeni fotoğraf yükle"],
+            ["Veri setinden seç (30 fotoğraf)", "Yeni fotoğraf yükle"],
+            horizontal=True,
+        )
+    with c_view:
+        view_mode = st.radio(
+            "Görüntüleme modu",
+            ["Yan yana (Orijinal / Ölçüm)", "Büyük görünüm (Sadece Ölçüm)"],
             horizontal=True,
         )
 
     image_bgr = None
     image_label = ""
+    selected_file = None
 
-    if source_mode == "Veri setinden seç (images/)":
+    if source_mode == "Veri setinden seç (30 fotoğraf)":
         files = sorted(
             os.path.basename(p)
             for ext in ("jpg", "jpeg", "png", "bmp")
@@ -124,9 +199,9 @@ with tab_demo:
             st.warning("images/ klasöründe görsel bulunamadı.")
         else:
             default_idx = files.index("26_5_tl_duz.jpeg") if "26_5_tl_duz.jpeg" in files else 0
-            selected = st.selectbox("Test fotoğrafı seçin", files, index=default_idx)
-            image_bgr = cv2.imread(os.path.join("images", selected))
-            image_label = selected
+            selected_file = st.selectbox("Test fotoğrafı seçin", files, index=default_idx)
+            image_bgr = cv2.imread(os.path.join("images", selected_file))
+            image_label = selected_file
     else:
         uploaded = st.file_uploader(
             "Üstten çekilmiş fotoğraf yükleyin (referans kart sol tarafta veya üstte)",
@@ -141,7 +216,13 @@ with tab_demo:
             image_label = uploaded.name
 
     if image_bgr is not None:
-        res = main.measure_image(image_bgr)
+        res = main.measure_image(
+            image_bgr,
+            use_color_mask=use_color_mask,
+            dual_axis_calib=dual_axis_calib,
+            ref_w_mm=ref_w,
+            ref_h_mm=ref_h,
+        )
         if res is None:
             st.error("Görüntüde yeterli nesne tespit edilemedi. Referans kart ve hedef nesnelerin net göründüğünden emin olun.")
         else:
@@ -151,11 +232,34 @@ with tab_demo:
             m3.metric("Referans Tespiti", "Oran + Sol Öncelik" if res["by_ratio"] else "En Soldaki")
             m4.metric("Çözünürlük", f"{image_bgr.shape[1]} × {image_bgr.shape[0]}")
 
-            c_left, c_right = st.columns(2)
-            with c_left:
-                st.subheader("Orijinal Görüntü")
-                st.image(bgr_to_rgb(image_bgr), use_column_width=True)
-            with c_right:
+            # Seçilen dosya ground_truth.csv içindeyse anlık doğruluk karşılaştırması göster
+            gt_map = load_ground_truth_map()
+            if selected_file and selected_file in gt_map:
+                gt = gt_map[selected_file]
+                objs = [x for x in res["rows"] if not x[1]]
+                if objs:
+                    o = max(objs, key=lambda x: x[4])
+                    el = abs(o[2] - gt["boy_mm"]) / gt["boy_mm"] * 100.0
+                    ew = abs(o[3] - gt["en_mm"]) / gt["en_mm"] * 100.0
+                    st.markdown(
+                        f"<div class='gt-banner'>"
+                        f"<b>Gerçek Ölçü Karşılaştırması ({gt['nesne']} — {gt['kategori']}):</b> "
+                        f"Gerçek: <b>{gt['boy_mm']:.1f} × {gt['en_mm']:.1f} mm</b> &nbsp;|&nbsp; "
+                        f"Ölçülen: <b>{o[2]:.1f} × {o[3]:.1f} mm</b> &nbsp;|&nbsp; "
+                        f"Bağıl Hata: <b>Boy %{el:.1f}</b> / <b>En %{ew:.1f}</b>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+            if view_mode == "Yan yana (Orijinal / Ölçüm)":
+                c_left, c_right = st.columns(2)
+                with c_left:
+                    st.subheader("Orijinal Görüntü")
+                    st.image(bgr_to_rgb(image_bgr), use_column_width=True)
+                with c_right:
+                    st.subheader("Ölçüm Sonucu")
+                    st.image(bgr_to_rgb(res["result"]), use_column_width=True)
+            else:
                 st.subheader("Ölçüm Sonucu")
                 st.image(bgr_to_rgb(res["result"]), use_column_width=True)
 
@@ -173,27 +277,37 @@ with tab_demo:
             st.subheader("Ölçüm Tablosu")
             st.dataframe(df_rows, use_container_width=True, hide_index=True)
 
-            csv_bytes = df_rows.to_csv(index=False).encode("utf-8-sig")
-            st.download_button(
-                "Bu ölçümü CSV olarak indir",
-                data=csv_bytes,
-                file_name=f"{os.path.splitext(image_label)[0]}_olcum.csv",
-                mime="text/csv",
-            )
+            dl1, dl2, _ = st.columns([1.2, 1.4, 3])
+            base_name = os.path.splitext(image_label)[0]
+            with dl1:
+                st.download_button(
+                    "Tabloyu CSV İndir",
+                    data=df_rows.to_csv(index=False).encode("utf-8-sig"),
+                    file_name=f"{base_name}_olcum.csv",
+                    mime="text/csv",
+                )
+            with dl2:
+                st.download_button(
+                    "Sonuç Görselini JPG İndir",
+                    data=encode_jpg(res["result"]),
+                    file_name=f"{base_name}_olcum.jpg",
+                    mime="image/jpeg",
+                )
 
-            with st.expander("Görüntü İşleme Hattı (5 Aşama)", expanded=False):
+            show_pipeline = st.toggle("5 Aşamalı Görüntü İşleme Hattını Göster", value=True)
+            if show_pipeline:
                 s1, s2, s3, s4, s5 = st.columns(5)
                 s1.image(bgr_to_rgb(image_bgr), caption="1. Orijinal", use_column_width=True)
                 s2.image(res["blurred"], caption="2. Gri + Blur", use_column_width=True)
                 s3.image(res["edges"], caption="3. Kenar + Maske", use_column_width=True)
-                s4.image(bgr_to_rgb(res["contours_img"]), caption="4. Konturlar", use_column_width=True)
-                s5.image(bgr_to_rgb(res["result"]), caption="5. Ölçüm", use_column_width=True)
+                s4.image(bgr_to_rgb(res["contours_img"]), caption="4. Temiz Konturlar", use_column_width=True)
+                s5.image(bgr_to_rgb(res["result"]), caption="5. Ölçüm Sonucu", use_column_width=True)
 
 # ---------------------------------------------------------------------------
 # TAB 2: VERİ SETİ VE HATA ANALİZİ
 # ---------------------------------------------------------------------------
 with tab_eval:
-    df_eval = evaluate_dataset()
+    df_eval = evaluate_dataset(use_color_mask, dual_axis_calib, ref_w, ref_h)
     if df_eval.empty:
         st.warning("ground_truth.csv içinde değerlendirilecek kayıt bulunamadı.")
     else:
@@ -215,23 +329,90 @@ with tab_eval:
         with g1:
             st.subheader("Kategori Bazlı Ortalama Hata (%)")
             cat_df = pd.DataFrame({
-                "Ortalama Hata (%)": [round(thin_err, 2), round(thick_err, 2), round(all_err, 2)]
-            }, index=["İnce / Düz Nesneler", "Kalın 3B Nesneler", "Genel Ortalama"])
-            st.bar_chart(cat_df)
+                "Kategori": ["İnce / Düz", "Genel Ortalama", "Kalın 3B"],
+                "Hata (%)": [round(thin_err, 2), round(all_err, 2), round(thick_err, 2)],
+            })
+            cat_chart = (
+                alt.Chart(cat_df)
+                .mark_bar(cornerRadiusTopLeft=6, cornerRadiusTopRight=6, size=48)
+                .encode(
+                    x=alt.X("Kategori:N", sort=None, axis=alt.Axis(labelAngle=0)),
+                    y=alt.Y("Hata (%):Q", title="Ortalama Bağıl Hata (%)"),
+                    color=alt.Color(
+                        "Kategori:N",
+                        scale=alt.Scale(
+                            domain=["İnce / Düz", "Genel Ortalama", "Kalın 3B"],
+                            range=["#22C55E", "#38BDF8", "#F59E0B"],
+                        ),
+                        legend=None,
+                    ),
+                    tooltip=["Kategori", "Hata (%)"],
+                )
+                .properties(height=280)
+            )
+            st.altair_chart(cat_chart, use_container_width=True)
 
         with g2:
             st.subheader("Düz vs. Eğik Poz Karşılaştırması (%)")
-            pose_df = (
+            pose_melt = (
                 df_eval[df_eval["Poz"].isin(["Düz", "Eğik"])]
                 .groupby("Poz")[["Boy Hata (%)", "En Hata (%)"]]
                 .mean()
                 .round(2)
+                .reset_index()
+                .melt(id_vars="Poz", var_name="Ölçüm", value_name="Hata (%)")
             )
-            st.bar_chart(pose_df)
+            pose_chart = (
+                alt.Chart(pose_melt)
+                .mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5)
+                .encode(
+                    x=alt.X("Poz:N", axis=alt.Axis(labelAngle=0)),
+                    y=alt.Y("Hata (%):Q", title="Ortalama Hata (%)"),
+                    color=alt.Color("Ölçüm:N", scale=alt.Scale(range=["#38BDF8", "#A78BFA"])),
+                    xOffset="Ölçüm:N",
+                    tooltip=["Poz", "Ölçüm", "Hata (%)"],
+                )
+                .properties(height=280)
+            )
+            st.altair_chart(pose_chart, use_container_width=True)
 
-        st.subheader("Nesne Bazlı Bağıl Hata (%)")
-        chart_df = df_eval.set_index("Nesne")[["Boy Hata (%)", "En Hata (%)"]]
-        st.bar_chart(chart_df)
+        st.subheader("Tüm Nesnelerde Ortalama Bağıl Hata (%)")
+        bars = (
+            alt.Chart(df_eval)
+            .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Nesne:N", sort="y", axis=alt.Axis(labelAngle=-40)),
+                y=alt.Y("Ortalama Hata (%):Q", title="Ortalama Bağıl Hata (%)"),
+                color=alt.Color(
+                    "Kategori:N",
+                    scale=alt.Scale(domain=["İnce / Düz", "Kalın 3B"], range=["#22C55E", "#F59E0B"]),
+                ),
+                tooltip=[
+                    "Nesne", "Kategori", "Gerçek Boy (mm)", "Ölçülen Boy (mm)",
+                    "Gerçek En (mm)", "Ölçülen En (mm)", "Ortalama Hata (%)",
+                ],
+            )
+            .properties(height=340)
+        )
+        rule = alt.Chart(pd.DataFrame({"y": [5.0]})).mark_rule(color="#EF4444", strokeDash=[5, 5]).encode(y="y:Q")
+        st.altair_chart(bars + rule, use_container_width=True)
+        st.caption("Kırmızı kesikli çizgi: %5 hata referans sınırı. Yeşil: İnce/Düz nesneler, Turuncu: Kalın 3B nesneler.")
+
+        b1, b2 = st.columns(2)
+        with b1:
+            st.subheader("En Yüksek Doğruluk (İlk 5)")
+            st.dataframe(
+                df_eval.nsmallest(5, "Ortalama Hata (%)")[["Nesne", "Kategori", "Boy Hata (%)", "En Hata (%)", "Ortalama Hata (%)"]],
+                use_container_width=True,
+                hide_index=True,
+            )
+        with b2:
+            st.subheader("En Zorlayıcı Örnekler (Son 5)")
+            st.dataframe(
+                df_eval.nlargest(5, "Ortalama Hata (%)")[["Nesne", "Kategori", "Boy Hata (%)", "En Hata (%)", "Ortalama Hata (%)"]],
+                use_container_width=True,
+                hide_index=True,
+            )
 
         st.subheader("Tam Doğrulama Tablosu")
         filter_cat = st.multiselect(
@@ -255,32 +436,41 @@ with tab_eval:
 with tab_synth:
     st.markdown(
         "Kamera perspektifi, gölge ve yükseklik farkı olmadan algoritmanın **teorik doğruluğunu** "
-        "bilinen ölçekli (`6,000 px/mm`) sanal bir sahne üzerinde doğrular."
+        "bilinen ölçekli sanal bir sahne üzerinde canlı olarak test edin."
     )
-    if st.button("Sentetik Testi Çalıştır", type="primary") or True:
-        s_out = sentetik_test.run_synthetic_verification(save_outputs=False)
-        sm1, sm2, sm3 = st.columns(3)
-        sm1.metric("Gerçek Ölçek", f"{sentetik_test.SCALE_PX_PER_MM:.3f} px/mm")
-        sm2.metric("Hesaplanan Ölçek", f"{s_out['res']['px_per_mm']:.3f} px/mm")
-        sm3.metric("Sentetik Ortalama Hata", f"%{s_out['mean_error_pct']:.2f}")
+    sc_col1, sc_col2 = st.columns(2)
+    with sc_col1:
+        synth_angle = st.slider("Eğik dikdörtgen açısı (derece)", min_value=0, max_value=85, value=35, step=5)
+    with sc_col2:
+        synth_scale = st.slider("Sanal kamera ölçeği (px/mm)", min_value=4.0, max_value=8.0, value=6.0, step=0.5)
 
-        sc1, sc2 = st.columns(2)
-        with sc1:
-            st.image(bgr_to_rgb(s_out["image"]), caption="Üretilen Sanal Sahne", use_column_width=True)
-        with sc2:
-            st.image(bgr_to_rgb(s_out["res"]["result"]), caption="Algoritma Çıktısı", use_column_width=True)
+    s_out = sentetik_test.run_synthetic_verification(
+        save_outputs=False,
+        angle_deg=float(synth_angle),
+        scale=float(synth_scale),
+    )
+    sm1, sm2, sm3 = st.columns(3)
+    sm1.metric("Gerçek Ölçek", f"{synth_scale:.3f} px/mm")
+    sm2.metric("Hesaplanan Ölçek", f"{s_out['res']['px_per_mm']:.3f} px/mm")
+    sm3.metric("Sentetik Ortalama Hata", f"%{s_out['mean_error_pct']:.2f}")
 
-        df_synth = pd.DataFrame([
-            {
-                "Nesne": r["nesne"],
-                "Gerçek Boy (mm)": round(r["gercek_boy"], 1),
-                "Ölçülen Boy (mm)": round(r["olculen_boy"], 2),
-                "Boy Hata (%)": round(r["hata_boy"], 2),
-                "Gerçek En (mm)": round(r["gercek_en"], 1),
-                "Ölçülen En (mm)": round(r["olculen_en"], 2),
-                "En Hata (%)": round(r["hata_en"], 2),
-                "Alan Hata (%)": round(r["hata_alan"], 2),
-            }
-            for r in s_out["report"]
-        ])
-        st.dataframe(df_synth, use_container_width=True, hide_index=True)
+    sc1, sc2 = st.columns(2)
+    with sc1:
+        st.image(bgr_to_rgb(s_out["image"]), caption="Üretilen Sanal Sahne", use_column_width=True)
+    with sc2:
+        st.image(bgr_to_rgb(s_out["res"]["result"]), caption="Algoritma Çıktısı", use_column_width=True)
+
+    df_synth = pd.DataFrame([
+        {
+            "Nesne": r["nesne"],
+            "Gerçek Boy (mm)": round(r["gercek_boy"], 1),
+            "Ölçülen Boy (mm)": round(r["olculen_boy"], 2),
+            "Boy Hata (%)": round(r["hata_boy"], 2),
+            "Gerçek En (mm)": round(r["gercek_en"], 1),
+            "Ölçülen En (mm)": round(r["olculen_en"], 2),
+            "En Hata (%)": round(r["hata_en"], 2),
+            "Alan Hata (%)": round(r["hata_alan"], 2),
+        }
+        for r in s_out["report"]
+    ])
+    st.dataframe(df_synth, use_container_width=True, hide_index=True)

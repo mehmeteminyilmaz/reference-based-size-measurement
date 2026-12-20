@@ -28,43 +28,47 @@ SYNTHETIC_GROUND_TRUTH = [
 ]
 
 
-def _draw_rotated_rect(canvas, center_xy, w_mm, h_mm, angle_deg, color_bgr):
-    rect = (center_xy, (w_mm * SCALE_PX_PER_MM, h_mm * SCALE_PX_PER_MM), angle_deg)
+def _draw_rotated_rect(canvas, center_xy, w_mm, h_mm, angle_deg, color_bgr, scale=SCALE_PX_PER_MM):
+    rect = (center_xy, (w_mm * scale, h_mm * scale), angle_deg)
     box = cv2.boxPoints(rect).astype(np.int32)
     cv2.fillConvexPoly(canvas, box, color_bgr, lineType=cv2.LINE_AA)
 
 
-def generate_synthetic_image():
+def generate_synthetic_image(angle_deg=35.0, scale=SCALE_PX_PER_MM):
     """Sıfır gürültülü, kesin ölçekli sentetik test görseli (BGR) üretir."""
     canvas = np.full((1100, 1600, 3), (242, 244, 247), dtype=np.uint8)
 
     # 1. Referans Kart (sol tarafta, dikey: 54 x 85.6 mm)
-    _draw_rotated_rect(canvas, (260, 550), 54.0, 85.6, 0.0, (60, 130, 40))
+    _draw_rotated_rect(canvas, (260, 550), 54.0, 85.6, 0.0, (60, 130, 40), scale=scale)
 
-    # 2. Düz Dikdörtgen (100 x 60 mm) - orta sol
-    _draw_rotated_rect(canvas, (760, 330), 100.0, 60.0, 0.0, (175, 85, 45))
+    # 2. Düz Dikdörtgen (100 x 60 mm) - orta üst
+    _draw_rotated_rect(canvas, (760, 310), 100.0, 60.0, 0.0, (175, 85, 45), scale=scale)
 
-    # 3. Eğik Dikdörtgen (80 x 40 mm, 35 derece) - orta alt
-    _draw_rotated_rect(canvas, (820, 790), 80.0, 40.0, 35.0, (45, 70, 180))
+    # 3. Eğik Dikdörtgen (80 x 40 mm, değişken açı) - orta alt
+    _draw_rotated_rect(canvas, (820, 780), 80.0, 40.0, angle_deg, (45, 70, 180), scale=scale)
 
     # 4. Daire (Çap 50 mm -> yarıçap 25 mm) - sağ taraf
-    radius_px = int(round(25.0 * SCALE_PX_PER_MM))
+    radius_px = int(round(25.0 * scale))
     cv2.circle(canvas, (1320, 540), radius_px, (55, 55, 65), -1, lineType=cv2.LINE_AA)
 
     return canvas
 
 
-def run_synthetic_verification(save_outputs=True):
-    img = generate_synthetic_image()
+def run_synthetic_verification(save_outputs=True, angle_deg=35.0, scale=SCALE_PX_PER_MM):
+    img = generate_synthetic_image(angle_deg=angle_deg, scale=scale)
     res = main.measure_image(img)
     if res is None:
         raise RuntimeError("Sentetik görselde nesne tespiti başarısız oldu.")
 
     objs = [r for r in res["rows"] if not r[1]]
-    # Soldan sağa sıralama: Düz Dikdörtgen, Eğik Dikdörtgen, Daire
+    gt_list = [
+        {"ad": "Duz Dikdortgen", "boy_mm": 100.0, "en_mm": 60.0, "alan_mm2": 6000.0},
+        {"ad": f"Egik Dikdortgen ({angle_deg:.0f}°)", "boy_mm": 80.0, "en_mm": 40.0, "alan_mm2": 3200.0},
+        {"ad": "Daire (Cap 50 mm)", "boy_mm": 50.0, "en_mm": 50.0, "alan_mm2": math.pi * 25.0 ** 2},
+    ]
     report = []
     errs = []
-    for gt, obj in zip(SYNTHETIC_GROUND_TRUTH, objs):
+    for gt, obj in zip(gt_list, objs):
         _, _, m_boy, m_en, m_alan = obj
         err_boy = abs(m_boy - gt["boy_mm"]) / gt["boy_mm"] * 100.0
         err_en = abs(m_en - gt["en_mm"]) / gt["en_mm"] * 100.0
