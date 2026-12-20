@@ -11,7 +11,7 @@ import main
 def main_eval():
     lines = ["| Nesne | Gerçek Boy | Ölçülen Boy | Hata % | Gerçek En | Ölçülen En | Hata % |",
              "|---|---|---|---|---|---|---|"]
-    errs = []
+    errs, thin_errs, thick_errs = [], [], []
     with open("ground_truth.csv", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if not r["gercek_boy_mm"]:
@@ -25,9 +25,18 @@ def main_eval():
             el = abs(o[2] - gl) / gl * 100
             ew = abs(o[3] - gw) / gw * 100
             errs += [el, ew]
+            if "kalin" in r.get("not", "").lower():
+                thick_errs += [el, ew]
+            else:
+                thin_errs += [el, ew]
             lines.append(f"| {r['nesne']} | {gl:.1f} | {o[2]:.1f} | {el:.1f} | "
                          f"{gw:.1f} | {o[3]:.1f} | {ew:.1f} |")
-    lines.append(f"\nOrtalama bağıl hata: {sum(errs)/len(errs):.1f} %")
+    lines.append("")
+    if thin_errs:
+        lines.append(f"İnce/düz nesneler ortalama hata: {sum(thin_errs)/len(thin_errs):.1f} %")
+    if thick_errs:
+        lines.append(f"Kalın 3B nesneler ortalama hata: {sum(thick_errs)/len(thick_errs):.1f} %")
+    lines.append(f"Genel ortalama bağıl hata: {sum(errs)/len(errs):.1f} %")
     text = "\n".join(lines)
     print("\n" + text)
     with open(os.path.join("outputs", "hata_analizi.md"), "w", encoding="utf-8") as f:

@@ -1,7 +1,17 @@
 dosya,nesne,gercek_boy_mm,gercek_en_mm,not
-01_yapistirici.jpeg,Yapistirici,120.5,29.5,boy 120-121 / en 29-30 araligi orta deger
+01_yapistirici.jpeg,Yapistirici,120.5,29.5,kalin 3B nesne - boy 120-121 / en 29-30 araligi orta deger
 02_bardak_altligi.jpeg,Bardak altligi,,,olculmedi
-03_pastel_boya.jpeg,Pastel boya kutusu,175,109,
-04_parfum.jpeg,Parfum sisesi,102,55,
-05_kalem_ucu.jpeg,Kalem ucu kutusu,71,17,
-06_bozuk_para.jpeg,Bozuk para,28.5,28.5,28-29 araligi orta deger
+03_pastel_boya.jpeg,Pastel boya kutusu,175,109,kalin 3B nesne
+04_parfum.jpeg,Parfum sisesi,102,55,kalin 3B nesne
+05_kalem_ucu.jpeg,Kalem ucu kutusu,71,17,kalin 3B nesne
+06_bozuk_para.jpeg,Bozuk para,28.5,28.5,ince - 28-29 araligi orta deger
+15_50_euro_duz.jpeg,50 Euro (duz),140,77,ince - ECB resmi olcu
+16_50_euro_egik.jpeg,50 Euro (egik),140,77,ince - ECB resmi olcu
+21_100_euro_duz.jpeg,100 Euro (duz),147,77,ince - ECB resmi olcu
+22_100_euro_egik.jpeg,100 Euro (egik),147,77,ince - ECB resmi olcu
+23_200_tl_duz.jpeg,200 TL (duz),160,72,ince - TCMB resmi olcu
+26_5_tl_duz.jpeg,5 TL (duz),130,64,ince - TCMB resmi olcu
+27_5_tl_egik.jpeg,5 TL (egik),130,64,ince - TCMB resmi olcu
+28_5_tl_on_yuz.jpeg,5 TL (on yuz),130,64,ince - TCMB resmi olcu
+29_50_tl_duz.jpeg,50 TL (duz),148,68,ince - TCMB resmi olcu
+30_50_tl_dikey.jpeg,50 TL (dikey),148,68,ince - TCMB resmi olcu
