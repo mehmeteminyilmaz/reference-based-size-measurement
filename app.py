@@ -154,10 +154,10 @@ with tab_demo:
             c_left, c_right = st.columns(2)
             with c_left:
                 st.subheader("Orijinal Görüntü")
-                st.image(bgr_to_rgb(image_bgr), use_container_width=True)
+                st.image(bgr_to_rgb(image_bgr), use_column_width=True)
             with c_right:
                 st.subheader("Ölçüm Sonucu")
-                st.image(bgr_to_rgb(res["result"]), use_container_width=True)
+                st.image(bgr_to_rgb(res["result"]), use_column_width=True)
 
             df_rows = pd.DataFrame([
                 {
@@ -183,11 +183,11 @@ with tab_demo:
 
             with st.expander("Görüntü İşleme Hattı (5 Aşama)", expanded=False):
                 s1, s2, s3, s4, s5 = st.columns(5)
-                s1.image(bgr_to_rgb(image_bgr), caption="1. Orijinal", use_container_width=True)
-                s2.image(res["blurred"], caption="2. Gri + Blur", use_container_width=True)
-                s3.image(res["edges"], caption="3. Kenar + Maske", use_container_width=True)
-                s4.image(bgr_to_rgb(res["contours_img"]), caption="4. Konturlar", use_container_width=True)
-                s5.image(bgr_to_rgb(res["result"]), caption="5. Ölçüm", use_container_width=True)
+                s1.image(bgr_to_rgb(image_bgr), caption="1. Orijinal", use_column_width=True)
+                s2.image(res["blurred"], caption="2. Gri + Blur", use_column_width=True)
+                s3.image(res["edges"], caption="3. Kenar + Maske", use_column_width=True)
+                s4.image(bgr_to_rgb(res["contours_img"]), caption="4. Konturlar", use_column_width=True)
+                s5.image(bgr_to_rgb(res["result"]), caption="5. Ölçüm", use_column_width=True)
 
 # ---------------------------------------------------------------------------
 # TAB 2: VERİ SETİ VE HATA ANALİZİ
@@ -266,9 +266,9 @@ with tab_synth:
 
         sc1, sc2 = st.columns(2)
         with sc1:
-            st.image(bgr_to_rgb(s_out["image"]), caption="Üretilen Sanal Sahne", use_container_width=True)
+            st.image(bgr_to_rgb(s_out["image"]), caption="Üretilen Sanal Sahne", use_column_width=True)
         with sc2:
-            st.image(bgr_to_rgb(s_out["res"]["result"]), caption="Algoritma Çıktısı", use_container_width=True)
+            st.image(bgr_to_rgb(s_out["res"]["result"]), caption="Algoritma Çıktısı", use_column_width=True)
 
         df_synth = pd.DataFrame([
             {

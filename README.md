@@ -49,7 +49,7 @@ Requirements: Python 3.9+, `opencv-python`, `numpy`, `imutils`, `scipy`, `stream
 
 ```bash
 # Launch interactive web interface (live upload, 5-stage view, error charts, CSV export)
-streamlit run app.py
+python -m streamlit run app.py
 
 # Process every image in images/
 python main.py
