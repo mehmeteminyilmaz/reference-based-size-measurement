@@ -43,11 +43,14 @@ cd reference-based-size-measurement
 pip install -r requirements.txt
 ```
 
-Requirements: Python 3.9+, `opencv-python`, `numpy`, `imutils`, `scipy`.
+Requirements: Python 3.9+, `opencv-python`, `numpy`, `imutils`, `scipy`, `streamlit`, `pandas`.
 
 ## Usage
 
 ```bash
+# Launch interactive web interface (live upload, 5-stage view, error charts, CSV export)
+streamlit run app.py
+
 # Process every image in images/
 python main.py
 
@@ -59,6 +62,9 @@ python main.py --debug
 
 # Compare measurements with ground truth and report relative error
 python evaluate.py
+
+# Verify theoretical accuracy on a synthetic zero-noise scene
+python sentetik_test.py
 ```
 
 Results are written to `outputs/`:
@@ -74,10 +80,12 @@ Results are written to `outputs/`:
 
 ```text
 reference-based-size-measurement/
+├── app.py             Interactive Streamlit web UI for live demos and charts
 ├── main.py            Measurement pipeline
 ├── evaluate.py        Error analysis against ground_truth.csv
-├── ground_truth.csv   Reference dimensions of test objects
-├── sentetik_test.py   Placeholder for synthetic test generation
+├── sentetik_test.py   Synthetic scene generator and theoretical verification
+├── ground_truth.csv   Reference dimensions of all 30 test photographs
+├── SUNUM_TASLAGI.md   6-slide presentation outline and speaker notes
 ├── images/            Test photographs (landscape, card on the left)
 ├── images_orijinal/   Unrotated original photographs
 ├── docs/              Figures used in this README

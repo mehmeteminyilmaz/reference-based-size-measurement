@@ -218,12 +218,8 @@ def save_steps_figure(image, blurred, edges, cnts, result, path):
     cv2.imwrite(path, np.hstack(panels))
 
 
-def process(path, debug=False):
-    image = cv2.imread(path)
-    if image is None:
-        print(f"[HATA] Okunamadı: {path}")
-        return None
-
+def measure_image(image):
+    """Tek bir BGR görüntü üzerinde tüm ölçüm hattını çalıştırır ve ara adımları döndürür."""
     blurred = preprocess(image)
     canny_edges = detect_edges(blurred)
     mask = color_mask(image)
@@ -237,7 +233,6 @@ def process(path, debug=False):
         ri, ok = pick_reference(cc)
         cands.append((cand, cc, ri, ok))
     if not cands:
-        print(f"[HATA] {path}: yeterli nesne bulunamadı")
         return None
 
     ref_src = next((c for c in cands if c[3]), cands[0])
@@ -260,6 +255,9 @@ def process(path, debug=False):
     px_per_mm = 0.5 * (px_long + px_short) if abs(px_long - px_short) / px_long < 0.04 else px_long
 
     out = image.copy()
+    contours_img = image.copy()
+    cv2.drawContours(contours_img, cnts, -1, (0, 230, 255), 4)
+
     sc = max(0.55, image.shape[1] / 1800)
     rows = []
     for i, c in enumerate(cnts):
@@ -298,26 +296,50 @@ def process(path, debug=False):
         draw_pill_label(out, tag, bot_xy, sc * 0.95, text_color=(255, 220, 120))
         rows.append((i, is_ref, w_mm, h_mm, area_mm2))
 
-    # Üst sol özet bilgi çubuğu
     hud_text = f"Kalibrasyon: {px_per_mm:.2f} px/mm | Tespit: {len(cnts) - 1} nesne"
     draw_pill_label(out, hud_text, (int(240 * sc), int(30 * sc)), sc * 0.9,
                     text_color=(240, 240, 240), bg_color=(20, 25, 35))
 
+    return {
+        "result": out,
+        "blurred": blurred,
+        "edges": edges,
+        "contours_img": contours_img,
+        "cnts": cnts,
+        "rows": rows,
+        "px_per_mm": px_per_mm,
+        "px_long": px_long,
+        "px_short": px_short,
+        "by_ratio": by_ratio,
+    }
+
+
+def process(path, debug=False):
+    image = cv2.imread(path)
+    if image is None:
+        print(f"[HATA] Okunamadı: {path}")
+        return None
+
+    res = measure_image(image)
+    if res is None:
+        print(f"[HATA] {path}: yeterli nesne bulunamadı")
+        return None
+
     os.makedirs(OUT_DIR, exist_ok=True)
     name = os.path.splitext(os.path.basename(path))[0].replace(" ", "_")
-    cv2.imwrite(os.path.join(OUT_DIR, f"{name}_olcum.jpg"), out)
+    cv2.imwrite(os.path.join(OUT_DIR, f"{name}_olcum.jpg"), res["result"])
     if debug:
-        cv2.imwrite(os.path.join(OUT_DIR, f"{name}_edges.jpg"), edges)
-        save_steps_figure(image, blurred, edges, cnts, out,
+        cv2.imwrite(os.path.join(OUT_DIR, f"{name}_edges.jpg"), res["edges"])
+        save_steps_figure(image, res["blurred"], res["edges"], res["cnts"], res["result"],
                           os.path.join(OUT_DIR, f"{name}_adimlar.jpg"))
 
     print(f"\n=== {os.path.basename(path)} ===")
-    print(f"Referans: {'oran/şekil ile bulundu' if by_ratio else 'UYARI: oranla bulunamadı, en soldaki alındı'}"
-          f" | {px_per_mm:.3f} px/mm (uzun: {px_long:.3f}, kısa: {px_short:.3f})")
+    print(f"Referans: {'oran/şekil ile bulundu' if res['by_ratio'] else 'UYARI: oranla bulunamadı, en soldaki alındı'}"
+          f" | {res['px_per_mm']:.3f} px/mm (uzun: {res['px_long']:.3f}, kısa: {res['px_short']:.3f})")
     print(f"{'No':>3} {'Tür':<6} {'En(mm)':>8} {'Boy(mm)':>8} {'Alan(mm2)':>10}")
-    for i, is_ref, w, h, a in rows:
+    for i, is_ref, w, h, a in res["rows"]:
         print(f"{i:>3} {'REF' if is_ref else 'Nesne':<6} {w:>8.1f} {h:>8.1f} {a:>10.0f}")
-    return rows
+    return res["rows"]
 
 
 def main():
