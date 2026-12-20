@@ -1,15 +1,29 @@
 dosya,nesne,gercek_boy_mm,gercek_en_mm,not
 01_yapistirici.jpeg,Yapistirici,120.5,29.5,kalin 3B nesne - boy 120-121 / en 29-30 araligi orta deger
-02_bardak_altligi.jpeg,Bardak altligi,,,olculmedi
+02_bardak_altligi.jpeg,Bardak altligi,92.5,92.5,ince - 90-95 araligi orta deger
 03_pastel_boya.jpeg,Pastel boya kutusu,175,109,kalin 3B nesne
 04_parfum.jpeg,Parfum sisesi,102,55,kalin 3B nesne
 05_kalem_ucu.jpeg,Kalem ucu kutusu,71,17,kalin 3B nesne
 06_bozuk_para.jpeg,Bozuk para,28.5,28.5,ince - 28-29 araligi orta deger
+07_hesap_makinesi_duz.jpeg,Hesap makinesi (duz),147.5,82.5,kalin 3B nesne - boy 145-150 / en 80-85 araligi orta deger
+08_hesap_makinesi_egik.jpeg,Hesap makinesi (egik),147.5,82.5,kalin 3B nesne - boy 145-150 / en 80-85 araligi orta deger
+09_mavi_parca_duz.jpeg,Mavi parca (duz),45,12,ince
+10_mavi_parca_egik.jpeg,Mavi parca (egik),45,12,ince
+11_tombala_karti_duz.jpeg,Tombala karti (duz),137,57,ince
+12_tombala_karti_egik.jpeg,Tombala karti (egik),137,57,ince
+13_iskambil_kagidi_duz.jpeg,Iskambil kagidi (duz),87,57,ince
+14_iskambil_kagidi_egik.jpeg,Iskambil kagidi (egik),87,57,ince
 15_50_euro_duz.jpeg,50 Euro (duz),140,77,ince - ECB resmi olcu
 16_50_euro_egik.jpeg,50 Euro (egik),140,77,ince - ECB resmi olcu
+17_kalem_seti_duz.jpeg,Kalem seti (duz),170,75,kalin 3B nesne
+18_kalem_seti_egik.jpeg,Kalem seti (egik),170,75,kalin 3B nesne
+19_spectrum_kutu_duz.jpeg,Spectrum kutu (duz),104,84,kalin 3B nesne
+20_spectrum_kutu_egik.jpeg,Spectrum kutu (egik),104,84,kalin 3B nesne
 21_100_euro_duz.jpeg,100 Euro (duz),147,77,ince - ECB resmi olcu
 22_100_euro_egik.jpeg,100 Euro (egik),147,77,ince - ECB resmi olcu
 23_200_tl_duz.jpeg,200 TL (duz),160,72,ince - TCMB resmi olcu
+24_zimba_teli_duz.jpeg,Zimba teli kutusu (duz),51.5,28,kalin 3B nesne - boy 51-52 araligi orta deger
+25_zimba_teli_egik.jpeg,Zimba teli kutusu (egik),51.5,28,kalin 3B nesne - boy 51-52 araligi orta deger
 26_5_tl_duz.jpeg,5 TL (duz),130,64,ince - TCMB resmi olcu
 27_5_tl_egik.jpeg,5 TL (egik),130,64,ince - TCMB resmi olcu
 28_5_tl_on_yuz.jpeg,5 TL (on yuz),130,64,ince - TCMB resmi olcu
