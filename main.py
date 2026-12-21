@@ -219,8 +219,14 @@ def save_steps_figure(image, blurred, edges, cnts, result, path):
 
 
 def measure_image(image, use_color_mask=True, dual_axis_calib=True,
-                  ref_w_mm=REF_W_MM, ref_h_mm=REF_H_MM):
-    """Tek bir BGR görüntü üzerinde tüm ölçüm hattını çalıştırır ve ara adımları döndürür."""
+                  ref_w_mm=REF_W_MM, ref_h_mm=REF_H_MM,
+                  object_height_mm=0.0, camera_height_mm=0.0):
+    """Tek bir BGR görüntü üzerinde tüm ölçüm hattını çalıştırır ve ara adımları döndürür.
+
+    object_height_mm / camera_height_mm (ikisi de > 0 ise): hedef nesnenin üst yüzeyi
+    kameraya (H - h) / H oranında yakın olduğundan büyük görünür; ölçümler bu
+    oranla küçültülerek perspektif (yükseklik farkı) etkisi düzeltilir.
+    """
     blurred = preprocess(image)
     canny_edges = detect_edges(blurred)
     cand_inputs = [canny_edges]
@@ -261,6 +267,11 @@ def measure_image(image, use_color_mask=True, dual_axis_calib=True,
     else:
         px_per_mm = px_long
 
+    # Yükseklik düzeltmesi: yalnız hedef nesnelere uygulanır (kart zemin düzlemindedir)
+    height_corr = 1.0
+    if object_height_mm > 0 and camera_height_mm > object_height_mm:
+        height_corr = (camera_height_mm - object_height_mm) / camera_height_mm
+
     out = image.copy()
     contours_img = image.copy()
     cv2.drawContours(contours_img, cnts, -1, (0, 230, 255), 4)
@@ -269,9 +280,10 @@ def measure_image(image, use_color_mask=True, dual_axis_calib=True,
     rows = []
     for i, c in enumerate(cnts):
         box, L, S = rect_dims(c)
-        w_mm, h_mm = L / px_per_mm, S / px_per_mm
-        area_mm2 = cv2.contourArea(c) / (px_per_mm ** 2)
         is_ref = i == ref_idx
+        k = 1.0 if is_ref else height_corr
+        w_mm, h_mm = k * L / px_per_mm, k * S / px_per_mm
+        area_mm2 = k * k * cv2.contourArea(c) / (px_per_mm ** 2)
         box_color = (255, 160, 0) if is_ref else (40, 220, 80)
         b = box.astype(int)
         cv2.drawContours(out, [b], -1, box_color, 3, cv2.LINE_AA)
@@ -321,7 +333,7 @@ def measure_image(image, use_color_mask=True, dual_axis_calib=True,
     }
 
 
-def process(path, debug=False):
+def process(path, debug=False, quiet=False):
     image = cv2.imread(path)
     if image is None:
         print(f"[HATA] Okunamadı: {path}")
@@ -340,6 +352,8 @@ def process(path, debug=False):
         save_steps_figure(image, res["blurred"], res["edges"], res["cnts"], res["result"],
                           os.path.join(OUT_DIR, f"{name}_adimlar.jpg"))
 
+    if quiet:
+        return res["rows"]
     print(f"\n=== {os.path.basename(path)} ===")
     print(f"Referans: {'oran/şekil ile bulundu' if res['by_ratio'] else 'UYARI: oranla bulunamadı, en soldaki alındı'}"
           f" | {res['px_per_mm']:.3f} px/mm (uzun: {res['px_long']:.3f}, kısa: {res['px_short']:.3f})")

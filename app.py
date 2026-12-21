@@ -144,6 +144,13 @@ with st.sidebar:
     ref_h = st.number_input("Kısa kenar (mm)", value=54.0, min_value=20.0, max_value=250.0, step=0.1)
 
     st.divider()
+    st.subheader("Yükseklik Düzeltmesi (Canlı Ölçüm)")
+    st.caption("Kalın nesnelerde üst yüzey kameraya yakın olduğundan büyük ölçülür. "
+               "İki değer girilirse ölçümler (H−h)/H oranında düzeltilir. 0 = kapalı.")
+    obj_h = st.number_input("Nesne yüksekliği h (mm)", value=0.0, min_value=0.0, max_value=200.0, step=1.0)
+    cam_h = st.number_input("Kameranın zemine uzaklığı H (mm)", value=0.0, min_value=0.0, max_value=2000.0, step=10.0)
+
+    st.divider()
     st.subheader("Sistem Özeti")
     st.markdown(
         "- **Yöntem:** Klasik Görüntü İşleme\n"
@@ -222,6 +229,8 @@ with tab_demo:
             dual_axis_calib=dual_axis_calib,
             ref_w_mm=ref_w,
             ref_h_mm=ref_h,
+            object_height_mm=obj_h,
+            camera_height_mm=cam_h,
         )
         if res is None:
             st.error("Görüntüde yeterli nesne tespit edilemedi. Referans kart ve hedef nesnelerin net göründüğünden emin olun.")
