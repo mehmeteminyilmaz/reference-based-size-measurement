@@ -237,6 +237,13 @@ with tab_demo:
             m3.metric("Referans Tespiti", "Oran + Sol Öncelik" if res["by_ratio"] else "En Soldaki")
             m4.metric("Çözünürlük", f"{image_bgr.shape[1]} × {image_bgr.shape[0]}")
 
+            if obj_h > 0 and cam_h > obj_h:
+                corr_k = (cam_h - obj_h) / cam_h
+                st.info(
+                    f"Yükseklik düzeltmesi aktif: h = {obj_h:.1f} mm, H = {cam_h:.0f} mm "
+                    f"→ (H − h) / H = {corr_k:.3f} ölçek çarpanı hedef nesnelere uygulandı."
+                )
+
             # Seçilen dosya gerçek-değer tablolarındaysa anlık doğruluk karşılaştırması göster
             gt_map = load_ground_truth_map()
             gt_multi_map = load_multi_ground_truth_map()
@@ -348,8 +355,8 @@ with tab_eval:
 
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("Toplam Ölçülen Nesne", f"{len(df_eval)}", help=f"{df_eval['Dosya'].nunique()} fotoğraf")
-        k2.metric("İnce / Düz Ortalama Hata", f"%{thin_err:.1f}", help=f"{len(thin)} fotoğraf")
-        k3.metric("Kalın 3B Ortalama Hata", f"%{thick_err:.1f}", help=f"{len(thick)} fotoğraf")
+        k2.metric("İnce / Düz Ortalama Hata", f"%{thin_err:.1f}", help=f"{len(thin)} nesne")
+        k3.metric("Kalın 3B Ortalama Hata", f"%{thick_err:.1f}", help=f"{len(thick)} nesne")
         k4.metric("Genel Ortalama Hata", f"%{all_err:.1f}")
 
         st.divider()
@@ -440,6 +447,21 @@ with tab_eval:
                 df_eval.nlargest(5, "Ortalama Hata (%)")[["Nesne", "Kategori", "Boy Hata (%)", "En Hata (%)", "Ortalama Hata (%)"]],
                 use_container_width=True,
                 hide_index=True,
+            )
+
+        st.subheader("Kontrollü Deney Bulguları (Zemin ve Yükseklik Etkisi)")
+        exp_c1, exp_c2 = st.columns(2)
+        with exp_c1:
+            st.markdown(
+                "**Deney 1 — Zemin ve Gölge Etkisi (Beyaz vs. Mavi Mat Zemin)**\n"
+                "- **200 TL Banknot:** Beyaz kağıtta sert yan gölge nedeniyle boy hatası **%9,1** iken, mavi mat zeminde **%2,0** seviyesine düşmüştür.\n"
+                "- **50 TL Banknot:** Beyaz kağıtta kenar gölgesiyle en hatası **%6,5** iken, mavi mat zeminde **%2,1** seviyesine inmiştir."
+            )
+        with exp_c2:
+            st.markdown(
+                "**Deney 2 — Aynı Karede İnce vs. Kalın Nesne (`36_coklu_50tl_hesap_makinesi`)**\n"
+                "- Aynı fotoğraf karesinde ince **50 TL** boyda **%1,3** hata verirken, yanındaki kalın **Hesap Makinesi** kameraya daha yakın üst yüzeyi nedeniyle **%8,6** büyük ölçülmüştür.\n"
+                "- Bu durum kalın nesne farkının segmentasyon değil **2B perspektif geometrisi** kaynaklı olduğunu kanıtlar."
             )
 
         st.subheader("Tam Doğrulama Tablosu")

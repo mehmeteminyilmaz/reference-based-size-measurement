@@ -117,13 +117,13 @@ reference-based-size-measurement/
 
 ## Results
 
-Evaluated on 39 measured objects in 36 photographs (`ground_truth.csv`, `ground_truth_multi.csv`). In multi-object scenes each measured object is matched to its reference size automatically.
+Evaluated on all 41 measured objects in 36 photographs (`ground_truth.csv`, `ground_truth_multi.csv`). In multi-object scenes each measured object is matched to its reference size automatically.
 
 | Object class | Objects | Mean relative error |
 |---|---|---|
-| Thin, flat objects (banknotes, cards, coin, etc.) | 25 | 1.9 % |
-| Thick three-dimensional objects | 14 | 11.2 % |
-| Overall | 39 | 5.2 % |
+| Thin, flat objects (banknotes, cards, coin, etc.) | 26 | 1.9 % |
+| Thick three-dimensional objects | 15 | 11.4 % |
+| Overall | 41 | 5.3 % |
 
 Selected measurements:
 
@@ -182,7 +182,7 @@ With a measured camera height the correction would replace this range by a singl
 Bu proje, üstten fotoğraflanan sahnelerde bilinen boyutlu bir referans nesne (standart kimlik/kredi kartı: 85,6 × 54 mm) üzerinden piksel-milimetre oranını hesaplar. Gaussian filtreleme, Canny kenar tespiti, morfolojik işlemler, zemin rengi maskesi ve minimum çevreleyen kutu (`minAreaRect`) algoritmalarıyla hedef nesnelerin sınırlarını belirleyerek en, boy ve izdüşüm alanını milimetre cinsinden hesaplar. Ölçümler, cetvel veya kumpas ya da resmi banknot ölçüleri ile karşılaştırılarak bağıl hata ve sınırlılıklar raporlanır.
 
 ### Sonuç Özeti
-36 fotoğraftaki 39 ölçülür nesne (tek ve çoklu nesneli kareler) üzerinde yapılan değerlendirmede ince/düz nesnelerde (25 nesne) ortalama bağıl hata %1,9, kalın üç boyutlu nesnelerde (14 nesne) %11,2, genel ortalama %5,2 olarak ölçülmüştür. Kalın nesnelerdeki fark, kart ile nesne üst yüzeyinin farklı yüksekliklerde olmasından kaynaklanan beklenen bir geometrik etkidir; nesne ve kamera yüksekliği biliniyorsa (H−h)/H oranıyla düzeltilebilir.
+36 fotoğraftaki 41 ölçülür nesnenin tamamı (tek ve çoklu nesneli kareler) üzerinde yapılan değerlendirmede ince/düz nesnelerde (26 nesne) ortalama bağıl hata %1,9, kalın üç boyutlu nesnelerde (15 nesne) %11,4, genel ortalama %5,3 olarak ölçülmüştür. Kalın nesnelerdeki fark, kart ile nesne üst yüzeyinin farklı yüksekliklerde olmasından kaynaklanan beklenen bir geometrik etkidir; nesne ve kamera yüksekliği biliniyorsa (H−h)/H oranıyla düzeltilebilir.
 
 ### Çalıştırma
 ```bash
