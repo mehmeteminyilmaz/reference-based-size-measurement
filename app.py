@@ -13,6 +13,7 @@ import altair as alt
 import cv2
 import numpy as np
 import pandas as pd
+from scipy.optimize import linear_sum_assignment
 import streamlit as st
 
 import main
@@ -79,6 +80,23 @@ def load_ground_truth_map():
                     "kategori": "Kalın 3B" if "kalin" in r.get("not", "").lower() else "İnce / Düz",
                     "not": r.get("not", ""),
                 }
+    return gt
+
+
+@st.cache_data
+def load_multi_ground_truth_map():
+    gt = {}
+    if not os.path.exists("ground_truth_multi.csv"):
+        return gt
+    with open("ground_truth_multi.csv", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["gercek_boy_mm"]:
+                gt.setdefault(r["dosya"], []).append({
+                    "nesne": r["nesne"],
+                    "boy_mm": float(r["gercek_boy_mm"]),
+                    "en_mm": float(r["gercek_en_mm"]),
+                    "kategori": "Kalın 3B" if "kalin" in r.get("not", "").lower() else "İnce / Düz",
+                })
     return gt
 
 
@@ -182,7 +200,8 @@ with tab_demo:
         if not files:
             st.warning("images/ klasöründe görsel bulunamadı.")
         else:
-            default_idx = files.index("26_5_tl_duz.jpeg") if "26_5_tl_duz.jpeg" in files else 0
+            default_name = "34_coklu_euro_iskambil_para.jpeg" if "34_coklu_euro_iskambil_para.jpeg" in files else "26_5_tl_duz.jpeg"
+            default_idx = files.index(default_name) if default_name in files else 0
             selected_file = st.selectbox("Test fotoğrafı seçin", files, index=default_idx)
             image_bgr = cv2.imread(os.path.join("images", selected_file))
             image_label = selected_file
@@ -218,22 +237,45 @@ with tab_demo:
             m3.metric("Referans Tespiti", "Oran + Sol Öncelik" if res["by_ratio"] else "En Soldaki")
             m4.metric("Çözünürlük", f"{image_bgr.shape[1]} × {image_bgr.shape[0]}")
 
-            # Seçilen dosya ground_truth.csv içindeyse anlık doğruluk karşılaştırması göster
+            # Seçilen dosya gerçek-değer tablolarındaysa anlık doğruluk karşılaştırması göster
             gt_map = load_ground_truth_map()
-            if selected_file and selected_file in gt_map:
+            gt_multi_map = load_multi_ground_truth_map()
+            objs = [x for x in res["rows"] if not x[1]]
+            if selected_file and selected_file in gt_map and objs:
                 gt = gt_map[selected_file]
-                objs = [x for x in res["rows"] if not x[1]]
-                if objs:
-                    o = max(objs, key=lambda x: x[4])
-                    el = abs(o[2] - gt["boy_mm"]) / gt["boy_mm"] * 100.0
-                    ew = abs(o[3] - gt["en_mm"]) / gt["en_mm"] * 100.0
+                o = max(objs, key=lambda x: x[4])
+                el = abs(o[2] - gt["boy_mm"]) / gt["boy_mm"] * 100.0
+                ew = abs(o[3] - gt["en_mm"]) / gt["en_mm"] * 100.0
+                st.markdown(
+                    f"<div class='gt-banner'>"
+                    f"<b>Gerçek Ölçü Karşılaştırması ({gt['nesne']} — {gt['kategori']}):</b> "
+                    f"Gerçek: <b>{gt['boy_mm']:.1f} × {gt['en_mm']:.1f} mm</b> &nbsp;|&nbsp; "
+                    f"Ölçülen: <b>{o[2]:.1f} × {o[3]:.1f} mm</b> &nbsp;|&nbsp; "
+                    f"Bağıl Hata: <b>Boy %{el:.1f}</b> / <b>En %{ew:.1f}</b>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
+            elif selected_file and selected_file in gt_multi_map and objs:
+                gts = gt_multi_map[selected_file]
+                cost = np.zeros((len(objs), len(gts)))
+                for i, o in enumerate(objs):
+                    for j, g in enumerate(gts):
+                        cost[i, j] = abs(o[2] - g["boy_mm"]) / g["boy_mm"] + abs(o[3] - g["en_mm"]) / g["en_mm"]
+                parts = []
+                for i, j in zip(*linear_sum_assignment(cost)):
+                    if cost[i, j] <= evaluate.MATCH_COST_LIMIT:
+                        o, g = objs[i], gts[j]
+                        el = abs(o[2] - g["boy_mm"]) / g["boy_mm"] * 100.0
+                        ew = abs(o[3] - g["en_mm"]) / g["en_mm"] * 100.0
+                        parts.append(
+                            f"<b>{g['nesne']}:</b> {g['boy_mm']:.1f}×{g['en_mm']:.1f} → "
+                            f"<b>{o[2]:.1f}×{o[3]:.1f} mm</b> (Boy %{el:.1f} / En %{ew:.1f})"
+                        )
+                if parts:
                     st.markdown(
-                        f"<div class='gt-banner'>"
-                        f"<b>Gerçek Ölçü Karşılaştırması ({gt['nesne']} — {gt['kategori']}):</b> "
-                        f"Gerçek: <b>{gt['boy_mm']:.1f} × {gt['en_mm']:.1f} mm</b> &nbsp;|&nbsp; "
-                        f"Ölçülen: <b>{o[2]:.1f} × {o[3]:.1f} mm</b> &nbsp;|&nbsp; "
-                        f"Bağıl Hata: <b>Boy %{el:.1f}</b> / <b>En %{ew:.1f}</b>"
-                        f"</div>",
+                        "<div class='gt-banner'><b>Çoklu Nesne Gerçek Ölçü Karşılaştırması:</b><br>"
+                        + " &nbsp;&bull;&nbsp; ".join(parts)
+                        + "</div>",
                         unsafe_allow_html=True,
                     )
 
@@ -339,9 +381,9 @@ with tab_eval:
             st.altair_chart(cat_chart, use_container_width=True)
 
         with g2:
-            st.subheader("Düz vs. Eğik Poz Karşılaştırması (%)")
+            st.subheader("Düz, Eğik ve Çoklu Sahne Karşılaştırması (%)")
             pose_melt = (
-                df_eval[df_eval["Poz"].isin(["Düz", "Eğik"])]
+                df_eval[df_eval["Poz"].isin(["Düz", "Eğik", "Çoklu"])]
                 .groupby("Poz")[["Boy Hata (%)", "En Hata (%)"]]
                 .mean()
                 .round(2)
