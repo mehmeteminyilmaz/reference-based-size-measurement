@@ -16,6 +16,7 @@ import pandas as pd
 import streamlit as st
 
 import main
+import evaluate
 import sentetik_test
 
 st.set_page_config(
@@ -48,6 +49,10 @@ st.markdown(
 )
 
 
+N_IMAGES = len(glob.glob(os.path.join("images", "*.jp*g")) + glob.glob(os.path.join("images", "*.png")))
+SRC_DATASET = f"Veri setinden seç ({N_IMAGES} fotoğraf)"
+
+
 def bgr_to_rgb(img):
     if img.ndim == 2:
         return img
@@ -77,46 +82,18 @@ def load_ground_truth_map():
     return gt
 
 
-@st.cache_data(show_spinner="30 fotoğraf üzerinde doğrulama hesaplanıyor...")
+@st.cache_data(show_spinner="Tüm veri seti üzerinde doğrulama hesaplanıyor...")
 def evaluate_dataset(use_color_mask, dual_axis_calib, ref_w, ref_h):
-    records = []
-    gt_map = load_ground_truth_map()
-    for dosya, info in gt_map.items():
-        path = os.path.join("images", dosya)
-        img = cv2.imread(path)
-        if img is None:
-            continue
-        res = main.measure_image(
-            img,
-            use_color_mask=use_color_mask,
-            dual_axis_calib=dual_axis_calib,
-            ref_w_mm=ref_w,
-            ref_h_mm=ref_h,
-        )
-        if res is None:
-            continue
-        objs = [x for x in res["rows"] if not x[1]]
-        if not objs:
-            continue
-        o = max(objs, key=lambda x: x[4])
-        gl, gw = info["boy_mm"], info["en_mm"]
-        el = abs(o[2] - gl) / gl * 100.0
-        ew = abs(o[3] - gw) / gw * 100.0
-        pose = "Eğik" if "_egik" in dosya else ("Dikey" if "_dikey" in dosya else "Düz")
-        records.append({
-            "Dosya": dosya,
-            "Nesne": info["nesne"],
-            "Kategori": info["kategori"],
-            "Poz": pose,
-            "Gerçek Boy (mm)": round(gl, 1),
-            "Ölçülen Boy (mm)": round(o[2], 1),
-            "Boy Hata (%)": round(el, 2),
-            "Gerçek En (mm)": round(gw, 1),
-            "Ölçülen En (mm)": round(o[3], 1),
-            "En Hata (%)": round(ew, 2),
-            "Ortalama Hata (%)": round(0.5 * (el + ew), 2),
-            "Alan (mm²)": round(o[4], 0),
-        })
+    records = evaluate.collect_records(
+        use_color_mask=use_color_mask,
+        dual_axis_calib=dual_axis_calib,
+        ref_w_mm=ref_w,
+        ref_h_mm=ref_h,
+    )
+    for r in records:
+        d = r["Dosya"]
+        r["Poz"] = ("Çoklu" if "coklu" in d else "Eğik" if "_egik" in d
+                    else "Dikey" if "_dikey" in d else "Düz")
     return pd.DataFrame(records)
 
 
@@ -156,7 +133,7 @@ with st.sidebar:
         "- **Yöntem:** Klasik Görüntü İşleme\n"
         "- **Model Eğitimi:** Yok (Deterministik)\n"
         "- **Algoritmalar:** GaussianBlur, Canny, Morfoloji, CIELAB Maske, `minAreaRect`\n"
-        "- **Veri Seti:** 30 gerçek test fotoğrafı"
+        "- **Veri Seti:** " + str(N_IMAGES) + " gerçek test fotoğrafı (tek ve çoklu nesneli)"
     )
 
 # ---------------------------------------------------------------------------
@@ -182,7 +159,7 @@ with tab_demo:
     with c_src:
         source_mode = st.radio(
             "Görüntü kaynağı",
-            ["Veri setinden seç (30 fotoğraf)", "Yeni fotoğraf yükle"],
+            [SRC_DATASET, "Yeni fotoğraf yükle"],
             horizontal=True,
         )
     with c_view:
@@ -196,7 +173,7 @@ with tab_demo:
     image_label = ""
     selected_file = None
 
-    if source_mode == "Veri setinden seç (30 fotoğraf)":
+    if source_mode == SRC_DATASET:
         files = sorted(
             os.path.basename(p)
             for ext in ("jpg", "jpeg", "png", "bmp")
@@ -328,7 +305,7 @@ with tab_eval:
         all_err = pd.concat([df_eval["Boy Hata (%)"], df_eval["En Hata (%)"]]).mean()
 
         k1, k2, k3, k4 = st.columns(4)
-        k1.metric("Toplam Test Fotoğrafı", f"{len(df_eval)}")
+        k1.metric("Toplam Ölçülen Nesne", f"{len(df_eval)}", help=f"{df_eval['Dosya'].nunique()} fotoğraf")
         k2.metric("İnce / Düz Ortalama Hata", f"%{thin_err:.1f}", help=f"{len(thin)} fotoğraf")
         k3.metric("Kalın 3B Ortalama Hata", f"%{thick_err:.1f}", help=f"{len(thick)} fotoğraf")
         k4.metric("Genel Ortalama Hata", f"%{all_err:.1f}")

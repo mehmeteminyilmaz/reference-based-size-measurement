@@ -246,7 +246,22 @@ def measure_image(image, use_color_mask=True, dual_axis_calib=True,
         return None
 
     ref_src = next((c for c in cands if c[3]), cands[0])
-    obj_src = min(cands, key=lambda c: (len(c[1]), sum(cv2.contourArea(x) for x in c[1])))
+
+    def missed(me, other):
+        """Diğer adayda bulunup bu adayda hiç karşılığı (sınır kutusu) olmayan nesne sayısı."""
+        boxes = [cv2.boundingRect(x) for x in me[1]]
+        n = 0
+        for c in other[1]:
+            cx, cy = np.array(cv2.minAreaRect(c)[0])
+            if not any(x <= cx <= x + w and y <= cy <= y + h for x, y, w, h in boxes):
+                n += 1
+        return n
+
+    # Nesne kaynağı: önce hiçbir nesneyi kaçırmayan, sonra daha az parçalı, sonra daha kıçık alanlı
+    obj_src = min(
+        cands,
+        key=lambda c: (sum(missed(c, o) for o in cands if o is not c),
+                       len(c[1]), sum(cv2.contourArea(x) for x in c[1])))
     ref_c = ref_src[1][ref_src[2]]
     rc = np.array(cv2.minAreaRect(ref_c)[0])
     dists = [np.linalg.norm(np.array(cv2.minAreaRect(x)[0]) - rc) for x in obj_src[1]]
@@ -311,7 +326,7 @@ def measure_image(image, use_color_mask=True, dual_axis_calib=True,
                         text_color=(120, 210, 255) if is_ref else (120, 255, 150))
 
         tag = f"REF | {area_mm2:.0f} mm2" if is_ref else f"#{i} | {area_mm2:.0f} mm2"
-        bot_xy = (int(cx), int(box[:, 1].max()) + int(34 * sc))
+        bot_xy = (int(cx), int(box[:, 1].max()) + int(76 * sc))
         draw_pill_label(out, tag, bot_xy, sc * 0.95, text_color=(255, 220, 120))
         rows.append((i, is_ref, w_mm, h_mm, area_mm2))
 

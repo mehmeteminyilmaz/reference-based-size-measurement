@@ -21,13 +21,17 @@ A camera image contains only pixels; it carries no information about real-world 
 |---|---|
 | ![50 Euro](docs/result_50euro.jpg) | ![Calculator](docs/result_calculator_rotated.jpg) |
 
+| Multi-object scene (banknote, playing card, coin) | Multi-object scene with rotated objects |
+|---|---|
+| ![Multi](docs/result_multi.jpg) | ![Multi rotated](docs/result_multi_rotated.jpg) |
+
 ## Method
 
 1. **Preprocessing.** Grayscale conversion and Gaussian blur suppress texture and sensor noise.
 2. **Edge detection and morphology.** Canny edges with automatic thresholds, followed by dilation and erosion (morphological closing) to obtain closed boundaries.
 3. **Background-colour mask.** The background is modelled as a slowly varying colour field estimated from the image borders (linear interpolation in CIELAB). Pixels that differ from it are segmented, with low weight on lightness so that soft shadows are largely ignored. This recovers pale or low-contrast objects that edge detection alone fragments.
 4. **Contour extraction and filtering.** External contours are extracted and cleaned: a morphological opening removes thin shadow tails, and holes are filled (convex hull fallback for open edge rings). Small noise, contours touching the image border (spiral bindings, table edges), and contours nested inside other objects (printed logos) are removed.
-5. **Candidate selection.** The pipeline is run with and without the colour mask. The reference card is taken from the first candidate in which it is found; objects are taken from the candidate with fewer fragments.
+5. **Candidate selection.** The pipeline is run with and without the colour mask. The reference card is taken from the first candidate in which it is found. Objects are taken from the candidate that misses no object found by the other candidate, then from the one with fewer fragments.
 6. **Reference detection and calibration.** The card is identified by aspect ratio (≈ 1.585) and rectangularity, not by colour; among matches the left-most one is preferred so that a similarly shaped object to the right (e.g. a playing card) is never mistaken for it. The scale is
 
    `pixels_per_mm = mean(card_long_px / 85.6, card_short_px / 54.0)`
@@ -94,7 +98,8 @@ reference-based-size-measurement/
 ├── evaluate.py        Error analysis against ground_truth.csv
 ├── sentetik_test.py   Synthetic scene generator and theoretical verification
 ├── tests/             Automated regression tests (also run by GitHub Actions)
-├── ground_truth.csv   Reference dimensions of all 30 test photographs
+├── ground_truth.csv   Reference dimensions of the single-object test photographs
+├── ground_truth_multi.csv  Reference dimensions for multi-object scenes
 ├── SUNUM_TASLAGI.md   6-slide presentation outline and speaker notes
 ├── images/            Test photographs (landscape, card on the left)
 ├── images_orijinal/   Unrotated original photographs
@@ -105,20 +110,20 @@ reference-based-size-measurement/
 
 ## Dataset and Capture Protocol
 
-- 30 photographs (`images/`), covering flat objects, three-dimensional objects, banknotes, and the same object in both aligned and rotated poses.
+- 36 photographs (`images/`): flat objects, three-dimensional objects, banknotes, the same object in both aligned and rotated poses, the same banknote on white and on blue backgrounds, and three multi-object scenes (3, 3 and 2 objects per frame).
 - Two reference cards (green and black) on white and blue backgrounds.
 - Camera held perpendicular to the surface, flash off, diffuse light.
 - Banknotes use official dimensions as ground truth (TCMB for TRY, ECB for EUR); other objects were measured with a ruler.
 
 ## Results
 
-Evaluated on all 30 photographs in the dataset (`ground_truth.csv`).
+Evaluated on 39 measured objects in 36 photographs (`ground_truth.csv`, `ground_truth_multi.csv`). In multi-object scenes each measured object is matched to its reference size automatically.
 
-| Object class | Count | Mean relative error |
+| Object class | Objects | Mean relative error |
 |---|---|---|
-| Thin, flat objects (banknotes, cards, coin, etc.) | 18 | 2.0 % |
-| Thick three-dimensional objects | 12 | 10.7 % |
-| Overall | 30 | 5.5 % |
+| Thin, flat objects (banknotes, cards, coin, etc.) | 25 | 1.9 % |
+| Thick three-dimensional objects | 14 | 11.2 % |
+| Overall | 39 | 5.2 % |
 
 Selected measurements:
 
@@ -126,17 +131,36 @@ Selected measurements:
 |---|---|---|---|
 | 50 TL banknote (aligned) | 148.0 × 68.0 | 148.6 × 68.0 | 0.4 % / 0.0 % |
 | 5 TL banknote (rotated) | 130.0 × 64.0 | 130.6 × 63.9 | 0.5 % / 0.1 % |
+| Playing card (multi-object scene) | 87.0 × 57.0 | 87.2 × 57.3 | 0.3 % / 0.5 % |
+| Coin (multi-object scene) | 28.5 × 28.5 | 28.4 × 28.3 | 0.2 % / 0.6 % |
 | 50 Euro banknote (aligned) | 140.0 × 77.0 | 140.9 × 77.4 | 0.7 % / 0.5 % |
-| Bingo card (aligned) | 137.0 × 57.0 | 135.8 × 57.2 | 0.9 % / 0.4 % |
-| Playing card (aligned) | 87.0 × 57.0 | 85.9 × 56.1 | 1.3 % / 1.6 % |
+| 200 TL banknote (blue background) | 160.0 × 72.0 | 156.8 × 70.9 | 2.0 % / 1.6 % |
 | Calculator (rotated, thick) | 147.5 × 82.5 | 156.8 × 87.4 | 6.3 % / 6.0 % |
 | Spectrum box (thick) | 104.0 × 84.0 | 124.6 × 103.0 | 19.8 % / 22.7 % |
+
+**Effect of the background.** The same banknote photographed on white paper (hard cast shadow) and on a matte blue surface:
+
+| Object | White background (length / width) | Blue background (length / width) |
+|---|---|---|
+| 200 TL banknote | 9.1 % / 0.6 % | 2.0 % / 1.6 % |
+| 50 TL banknote | 0.4 % / 6.5 % | 0.9 % / 2.1 % |
+
+For a thick object (glue stick) the background does not help (19.2 % / 21.7 % on white, 15.8 % / 25.1 % on blue), because its error is dominated by height, not by shadow.
 
 The full table is regenerated by `python evaluate.py`; a synthetic zero-noise scene (flat, 35°-rotated and circular objects) yields 0.16 % mean error, confirming that the remaining error on real photographs comes from imaging conditions rather than from the geometry code.
 
 ### Height correction
 
 The 10–23 % error on thick objects is the perspective effect described below. If the object height `h` and the camera height `H` above the table are known, measurements of target objects are scaled by `(H - h) / H`. This is available in the web UI (sidebar), in `measure_image(..., object_height_mm, camera_height_mm)` and in `python evaluate.py --camera-height <mm>` using the optional `yukseklik_mm` column of `ground_truth.csv` (currently empty; fill it in after measuring object thickness with a caliper).
+
+Sensitivity check on the glue stick (cylinder, diameter ≈ height h = 29.5 mm; true size 120.5 × 29.5 mm). The camera height was not measured during capture, so a plausible range is shown rather than a fitted value:
+
+| Photo | No correction | H = 200 mm | H = 250 mm | H = 300 mm |
+|---|---|---|---|---|
+| White background | 19.2 % / 21.7 % | 1.6 % / 3.8 % | 5.1 % / 7.4 % | 7.5 % / 9.7 % |
+| Blue background | 15.8 % / 25.1 % | 1.2 % / 6.6 % | 2.2 % / 10.3 % | 4.5 % / 12.8 % |
+
+With a measured camera height the correction would replace this range by a single figure.
 
 ## Assumptions and Limitations
 
@@ -158,7 +182,7 @@ The 10–23 % error on thick objects is the perspective effect described below. 
 Bu proje, üstten fotoğraflanan sahnelerde bilinen boyutlu bir referans nesne (standart kimlik/kredi kartı: 85,6 × 54 mm) üzerinden piksel-milimetre oranını hesaplar. Gaussian filtreleme, Canny kenar tespiti, morfolojik işlemler, zemin rengi maskesi ve minimum çevreleyen kutu (`minAreaRect`) algoritmalarıyla hedef nesnelerin sınırlarını belirleyerek en, boy ve izdüşüm alanını milimetre cinsinden hesaplar. Ölçümler, cetvel veya kumpas ya da resmi banknot ölçüleri ile karşılaştırılarak bağıl hata ve sınırlılıklar raporlanır.
 
 ### Sonuç Özeti
-Veri setindeki 30 fotoğrafın tamamı üzerinde yapılan değerlendirmede ince/düz nesnelerde (18 kare) ortalama bağıl hata %2,0, kalın üç boyutlu nesnelerde (12 kare) %10,7, genel ortalama %5,5 olarak ölçülmüştür. Kalın nesnelerdeki fark, kart ile nesne üst yüzeyinin farklı yüksekliklerde olmasından kaynaklanan beklenen bir geometrik etkidir.
+36 fotoğraftaki 39 ölçülür nesne (tek ve çoklu nesneli kareler) üzerinde yapılan değerlendirmede ince/düz nesnelerde (25 nesne) ortalama bağıl hata %1,9, kalın üç boyutlu nesnelerde (14 nesne) %11,2, genel ortalama %5,2 olarak ölçülmüştür. Kalın nesnelerdeki fark, kart ile nesne üst yüzeyinin farklı yüksekliklerde olmasından kaynaklanan beklenen bir geometrik etkidir; nesne ve kamera yüksekliği biliniyorsa (H−h)/H oranıyla düzeltilebilir.
 
 ### Çalıştırma
 ```bash

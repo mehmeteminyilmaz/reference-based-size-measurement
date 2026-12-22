@@ -47,9 +47,16 @@ class PipelineTests(unittest.TestCase):
 
     def test_thin_object_mean_error(self):
         stats = evaluate.evaluate(quiet=True)
-        self.assertEqual(stats["n"], 30)
+        self.assertGreaterEqual(stats["n_images"], 36)
+        self.assertGreaterEqual(stats["n"], 39)
         self.assertLess(stats["thin"], 3.0)
         self.assertLess(stats["all"], 7.0)
+
+    def test_multi_object_scene_finds_all_objects(self):
+        res = main.measure_image(cv2.imread("images/34_coklu_euro_iskambil_para.jpeg"))
+        self.assertEqual(len([r for r in res["rows"] if not r[1]]), 3)
+        res = main.measure_image(cv2.imread("images/35_coklu_5tl_tombala_zimba.jpeg"))
+        self.assertEqual(len([r for r in res["rows"] if not r[1]]), 3)
 
     def test_height_correction_reduces_error(self):
         img = cv2.imread("images/17_kalem_seti_duz.jpeg")
