@@ -2,5 +2,9 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+Sunum_Calisma_Rehberi.pdf
+Sunum_Kisa_Ozet.pdf
 outputs/*
 !outputs/.gitkeep
+!outputs/*_olcum.jpg
+!outputs/hata_analizi.md

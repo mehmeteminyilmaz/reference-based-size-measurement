@@ -100,11 +100,13 @@ reference-based-size-measurement/
 ├── tests/             Automated regression tests (also run by GitHub Actions)
 ├── ground_truth.csv   Reference dimensions of the single-object test photographs
 ├── ground_truth_multi.csv  Reference dimensions for multi-object scenes
-├── SUNUM_TASLAGI.md   6-slide presentation outline and speaker notes
+├── Proje_Raporu_Mehmet_Emin_Yilmaz_235541078.pdf  Academic project paper (PDF)
+├── Sunum_Boyut_Olcum_Sistemi.pptx                 11-slide project presentation
+├── SUNUM_TASLAGI.md   10-slide presentation outline and speaker notes
 ├── images/            Test photographs (landscape, card on the left)
 ├── images_orijinal/   Unrotated original photographs
 ├── docs/              Figures used in this README
-├── outputs/           Generated results (not tracked)
+├── outputs/           Annotated measurement results (*_olcum.jpg) and error table
 └── requirements.txt
 ```
 
