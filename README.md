@@ -183,6 +183,16 @@ With a measured camera height the correction would replace this range by a singl
 ### Açıklama
 Bu proje, üstten fotoğraflanan sahnelerde bilinen boyutlu bir referans nesne (standart kimlik/kredi kartı: 85,6 × 54 mm) üzerinden piksel-milimetre oranını hesaplar. Gaussian filtreleme, Canny kenar tespiti, morfolojik işlemler, zemin rengi maskesi ve minimum çevreleyen kutu (`minAreaRect`) algoritmalarıyla hedef nesnelerin sınırlarını belirleyerek en, boy ve izdüşüm alanını milimetre cinsinden hesaplar. Ölçümler, cetvel veya kumpas ya da resmi banknot ölçüleri ile karşılaştırılarak bağıl hata ve sınırlılıklar raporlanır.
 
+### Veri Seti Açıklaması
+Bu çalışmada kullanılan test veri seti internetten hazır alınmamış, **tamamı proje kapsamında özgün olarak fotoğraflanıp oluşturulmuştur**:
+- **Kapsam:** Toplam **36 adet üstten dik (90°) çekilmiş gerçek fotoğraf** (`1600 × 1200` piksel yatay format, referans kart sol tarafta) ve bu fotoğraflarda yer alan **41 adet ölçülen hedef nesne**.
+- **Nesne Sınıfları:**
+  - *İnce ve Düz Nesneler (26 nesne):* 5 TL, 50 TL, 200 TL, 50 Euro ve 100 Euro banknotlar; iskambil kağıdı, tombala kartı, 5 TL madeni para, bardak altlığı ve küçük plastik parça.
+  - *Kalın 3 Boyutlu Nesneler (15 nesne):* Hesap makinesi, pastel boya kutusu, fosforlu kalem seti, parfüm şişesi, yapıştırıcı, kalem ucu kutusu, zımba teli kutusu ve hediye kutusu.
+- **Deneysel Çeşitlilik:** Aynı nesnelerin hem düz hem 30°–45° eğik çekimleri; beyaz kağıt ve mat mavi zemin karşılaştırması; yeşil ve siyah renkli iki farklı ISO/IEC 7810 ID-1 referans kartı (`85,6 × 54,0 mm`); tekli (33 kare) ve aynı karede 2–3 nesneli çoklu sahneler (3 kare).
+- **Gerçek Değer (Ground Truth) Kayıtları:** Banknotlarda TCMB ve Avrupa Merkez Bankası (ECB) resmi milimetrik boyutları, diğer nesnelerde fiziksel cetvel ölçümleri esas alınmış olup `ground_truth.csv` ve `ground_truth_multi.csv` dosyalarında kayıtlıdır.
+- **Teslim Paketi Kullanımı:** Ödev teslim kuralları gereği `235541078_YMH463_Kodlar.zip` arşivinde veri seti görselleri yer almamaktadır. Özgün veri seti `235541078_YMH463_VeriSeti.zip` dosyasında ayrı olarak sunulmuştur; kodu çalıştırmadan önce veri seti arşivindeki `images/` klasörünü proje ana dizinine çıkarmanız yeterlidir (ayrıca GitHub deposunda mevcuttur: https://github.com/mehmeteminyilmaz/reference-based-size-measurement).
+
 ### Sonuç Özeti
 36 fotoğraftaki 41 ölçülür nesnenin tamamı (tek ve çoklu nesneli kareler) üzerinde yapılan değerlendirmede ince/düz nesnelerde (26 nesne) ortalama bağıl hata %1,9, kalın üç boyutlu nesnelerde (15 nesne) %11,4, genel ortalama %5,3 olarak ölçülmüştür. Kalın nesnelerdeki fark, kart ile nesne üst yüzeyinin farklı yüksekliklerde olmasından kaynaklanan beklenen bir geometrik etkidir; nesne ve kamera yüksekliği biliniyorsa (H−h)/H oranıyla düzeltilebilir.
 
